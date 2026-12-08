@@ -1,7 +1,10 @@
 import express from "express";
 import cors from "cors";
 import exercitiiRouter from "./routes/exercitii.js";
+import grupeRouter from "./routes/grupe.js";
 import istoricRouter from "./routes/istoric.js";
+import authRouter from "./routes/auth.js";
+import { requireAuth } from "./middleware/auth.js";
 
 const app = express();
 
@@ -16,9 +19,16 @@ app.get("/health", (req, res) => {
   res.json({ status: "ok" });
 });
 
-// Jurnalul (resursa din tw.json) și istoricul pentru statistici
-app.use("/exercitii", exercitiiRouter);
-app.use("/istoric", istoricRouter);
+// Etapa 11: înregistrare, autentificare, utilizatorul curent
+app.use("/auth", authRouter);
+
+// Tot ce e sub /exercitii (jurnalul, resursa din tw.json) și /istoric
+// (exercițiile terminate, pentru statistici) cere un token valid
+app.use("/exercitii", requireAuth, exercitiiRouter);
+app.use("/istoric", requireAuth, istoricRouter);
+
+// Grupele musculare sunt o listă comună, aceeași pentru toți: rămân publice
+app.use("/grupe", grupeRouter);
 
 // Rută necunoscută
 app.use((req, res) => {
@@ -28,6 +38,10 @@ app.use((req, res) => {
 // Tratare centralizată a erorilor (Express 5 trimite aici și erorile async).
 // JSON invalid în corp vine de la express.json() cu status 400.
 app.use((err, req, res, next) => {
+  // Cheie străină invalidă, de exemplu grupa_id inexistent
+  if (err.code === "ER_NO_REFERENCED_ROW_2") {
+    return res.status(400).json({ error: "Grupa nu există" });
+  }
   const status = err.status || 500;
   if (status === 500) console.error(err);
   let mesaj = err.message;

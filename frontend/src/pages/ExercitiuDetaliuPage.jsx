@@ -1,29 +1,42 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
-import { fetchExercitiu, noteazaInIstoric, updateExercitiu } from "../api.js";
-import { catalogPentru } from "../data/catalog.js";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import {
+  deleteExercitiu,
+  fetchExercitiu,
+  fetchGrupe,
+  noteazaInIstoric,
+  updateExercitiu,
+} from "../api.js";
+import { catalogPentru, numeAfisat } from "../data/catalog.js";
 import { useLimba } from "../i18n/limba.js";
 import ExercitiuDetalii from "../components/ExercitiuDetalii.jsx";
+import ExercitiuForm from "../components/ExercitiuForm.jsx";
 import ProgresExercitiu from "../components/ProgresExercitiu.jsx";
 import styles from "./ExercitiuDetaliuPage.module.css";
 
 // Pagina unui exercițiu din jurnal: /exercitii/3
+// Etapa 10: are două moduri, afișare și editare (același formular ca la adăugare),
+// plus ștergere. Cu ele, CRUD-ul este complet din interfață.
 export default function ExercitiuDetaliuPage() {
-  const { t, numeGrupa, numeEx, mesajEroare } = useLimba();
+  const { t, limba, numeGrupa, numeEx, mesajEroare } = useLimba();
   const { id } = useParams(); // text din URL, de exemplu "3"
+  const navigate = useNavigate();
   const [exercitiu, setExercitiu] = useState(null);
+  const [grupe, setGrupe] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [eroareBifare, setEroareBifare] = useState(null);
+  const [eroareActiune, setEroareActiune] = useState(null); // bifare sau ștergere eșuată
+  const [editare, setEditare] = useState(false);
 
-  // Se reîncarcă dacă se schimbă id-ul din adresă
+  // Se reîncarcă dacă se schimbă id-ul din adresă; exercițiul și grupele vin în paralel
   useEffect(() => {
     let ignore = false;
 
-    fetchExercitiu(id)
-      .then((data) => {
+    Promise.all([fetchExercitiu(id), fetchGrupe()])
+      .then(([dateExercitiu, dateGrupe]) => {
         if (!ignore) {
-          setExercitiu(data);
+          setExercitiu(dateExercitiu);
+          setGrupe(dateGrupe);
           setError(null); // o eroare de la un id anterior nu mai este valabilă
         }
       })
@@ -45,10 +58,10 @@ export default function ExercitiuDetaliuPage() {
         facut: !exercitiu.facut,
       });
       setExercitiu(actualizat);
-      setEroareBifare(null);
+      setEroareActiune(null);
       if (actualizat.facut) noteazaInIstoric(actualizat); // pentru statistici
     } catch (err) {
-      setEroareBifare(err);
+      setEroareActiune(err);
     }
   }
 
@@ -58,7 +71,31 @@ export default function ExercitiuDetaliuPage() {
     try {
       setExercitiu(await updateExercitiu(exercitiu.id, { facut: true }));
     } catch (err) {
-      setEroareBifare(err);
+      setEroareActiune(err);
+    }
+  }
+
+  // „Modifică” din CRUD: PATCH cu valorile din formular, apoi înapoi la afișare.
+  // Fără try: o eroare ajunge în formular, care o afișează lângă câmpuri.
+  async function handleSave(modificari) {
+    // Formularul pornește cu numele afișat (pentru catalog, tradus): dacă a rămas
+    // neschimbat, nu se trimite, ca intrarea să rămână legată de numele din catalog
+    const { exercitiu: numeNou, ...rest } = modificari;
+    const schimbari = numeNou === numeAfisat(exercitiu, numeEx) ? rest : modificari;
+    const actualizat = await updateExercitiu(exercitiu.id, schimbari);
+    if (actualizat.facut && !exercitiu.facut) noteazaInIstoric(actualizat);
+    setExercitiu(actualizat);
+    setEroareActiune(null);
+    setEditare(false);
+  }
+
+  async function handleDelete() {
+    if (!window.confirm(t("dp.confirmSterge", numeAfisat(exercitiu, numeEx)))) return;
+    try {
+      await deleteExercitiu(exercitiu.id);
+      navigate("/"); // înapoi la jurnal: pagina exercițiului tocmai a dispărut
+    } catch (err) {
+      setEroareActiune(err);
     }
   }
 
@@ -89,7 +126,31 @@ export default function ExercitiuDetaliuPage() {
 
   const dinCatalog = catalogPentru(exercitiu);
   // același nume ca în cardul din listă
-  const nume = dinCatalog ? numeEx(dinCatalog) : exercitiu.exercitiu;
+  const nume = numeAfisat(exercitiu, numeEx);
+
+  if (editare) {
+    return (
+      <div className="wrap">
+        <section className={`panel ${styles.detail}`} data-testid="detail">
+          <Link to="/" className="back">
+            {t("dp.inapoi")}
+          </Link>
+          <h2 className={styles.editTitlu}>{t("dp.editTitlu")}</h2>
+          <ExercitiuForm
+            grupe={grupe}
+            initial={{ ...exercitiu, exercitiu: nume }}
+            onSubmit={handleSave}
+            submitLabel={t("dp.salveaza")}
+            resetDupaSalvare={false}
+            arataStatus
+          />
+          <button type="button" className={styles.cancel} onClick={() => setEditare(false)}>
+            {t("dp.renunta")}
+          </button>
+        </section>
+      </div>
+    );
+  }
 
   return (
     <div className="wrap">
@@ -109,7 +170,6 @@ export default function ExercitiuDetaliuPage() {
             {exercitiu.facut ? t("dp.deFacutBtn") : t("dp.facutBtn")}
           </button>
         </div>
-        {eroareBifare && <p className="error">{mesajEroare(eroareBifare)}</p>}
 
         <dl className={styles.fields}>
           <div>
@@ -133,10 +193,44 @@ export default function ExercitiuDetaliuPage() {
             <dd>{exercitiu.catalogId ? t("dp.catalog") : t("dp.manual")}</dd>
           </div>
           <div>
+            <dt>{t("dp.creat")}</dt>
+            <dd>
+              {new Date(exercitiu.created_at).toLocaleString(limba === "ro" ? "ro-RO" : "en-GB", {
+                dateStyle: "short",
+                timeStyle: "short",
+              })}
+            </dd>
+          </div>
+          <div>
             <dt>{t("dp.id")}</dt>
             <dd>{exercitiu.id}</dd>
           </div>
         </dl>
+
+        {eroareActiune && (
+          <p className="error" data-testid="error">
+            {mesajEroare(eroareActiune)}
+          </p>
+        )}
+
+        <div className={styles.actions}>
+          <button
+            type="button"
+            className="mini"
+            onClick={() => setEditare(true)}
+            data-testid="detail-edit"
+          >
+            {t("dp.editeaza")}
+          </button>
+          <button
+            type="button"
+            className={`mini ${styles.danger}`}
+            onClick={handleDelete}
+            data-testid="detail-delete"
+          >
+            {t("dp.sterge")}
+          </button>
+        </div>
 
         <ProgresExercitiu exercitiu={exercitiu} onNotat={handleNotat} />
 

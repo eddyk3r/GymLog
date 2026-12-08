@@ -1,7 +1,7 @@
 # AI log: Stage 9 (own backend with Node.js and Express)
 
 ## Conversations
-- [Stage 9: own backend](LINK_CONVERSATIE) <!-- de înlocuit cu linkul de share al conversației -->
+- [Stage 9: own backend](https://claude.ai/share/d330d863-3b9c-41f7-bbfd-4099b8f3a765) 
 
 ## Tool used
 Claude (Anthropic), with access to my project folder.

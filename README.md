@@ -187,13 +187,97 @@ Expected: 200, 201 (with `id` 8), 200, 400 with `{ "error": "..." }`, 404 with `
 
 To see a CORS error, open the app at http://127.0.0.1:5173 instead of http://localhost:5173: the requests are blocked and the console shows that `Access-Control-Allow-Origin` is `http://localhost:5173`. The fix is on the server, through `CORS_ORIGIN`.
 
+## Stage 10: MariaDB and full CRUD
+MariaDB runs in Docker. Data lives in tables with primary and foreign keys,
+every query is parameterized, and a `LEFT JOIN` brings the muscle group name with
+every exercise. Editing and deleting are done on the detail page, so the app now has
+full CRUD from the interface: add, list, edit, delete. Nothing is lost on restart anymore.
+
+```
+cp .env.example .env
+docker compose up -d
+```
+
+- **Database in a container:** `docker-compose.yml` starts `mariadb:11.4` (`gymlog-db`). The `MARIADB_*` variables create the `gymlog` database and the `gymlog` user on the first start, so the app never connects as root. The `db_data` volume keeps the data between restarts, and `database/schema.sql` is mounted in `docker-entrypoint-initdb.d`, so it runs once, while the volume is empty. A healthcheck reports when the database is ready.
+- **Passwords in `.env`:** the root `.env` (read by Docker) and `backend/.env` (read by the server through `dotenv`) are not on GitHub; only `.env.example` and `backend/.env.example` are. The root `.gitignore` keeps out `.env`, `node_modules` and `dist`. `DB_USER`, `DB_PASSWORD`, `DB_NAME` and `DB_PORT` must be the same in both files.
+- **Schema** (`database/schema.sql`, starts with `SET NAMES utf8mb4` so diacritics are saved correctly):
+  - `users`: the demo user for now (accounts come in stage 11);
+  - `grupe` (the second table, instead of `categorii`): the 13 muscle groups, `nume` is the key used in the app (`piept`, `spate`, ...), the label (Piept / Chest) is chosen in the frontend by language;
+  - `exercitii` (the entity table): `user_id` → `users` with `ON DELETE CASCADE`, `grupa_id` → `grupe` with `ON DELETE SET NULL`, `facut BOOLEAN`, `intensitate ENUM('usoara', 'medie', 'intensa')`, `catalog_id` for the link to the catalog, `created_at`;
+  - `istoric` + `istoric_seturi`: the finished exercises and their sets (kg, reps), used by the stats, the body map and the progress chart, so they survive a restart too.
+- **Connection pool:** `backend/src/db.js` creates a `mysql2` pool (10 connections, `utf8mb4`, UTC). `server.js` loads `.env` first and runs `SELECT 1` before `app.listen`; if the database does not answer, it prints the reason and stops instead of starting without data.
+- **Routes on the database** (`routes/exercitii.js`): `SELECT_EXERCITIU` is the query with `LEFT JOIN grupe`, reused for the list, the detail, and after every insert or update, so the answer always has `grupa` (the group name) next to `grupa_id`. `facut` is turned from 0 / 1 into true / false (`mapExercitiu`). Every query has `AND user_id = ?` (the demo user now, the user from the token in stage 11). In `PATCH`, the column names come from an allow list (`COLOANE`), never from the client, and the values stay parameters. New routes: `GET /grupe` (`routes/grupe.js`); `/istoric` is now saved in a transaction (the entry and its sets together).
+- **No SQL injection:** values never go into the SQL text, they are sent separately with `?`. A title like `x'); DROP TABLE exercitii; --` is saved as plain text; `GET /exercitii/1 OR 1=1` returns 400 "Id invalid".
+- **Foreign key errors:** an unknown `grupa_id` makes MariaDB answer `ER_NO_REFERENCED_ROW_2`; the error handler in `app.js` turns it into 400 "Grupa nu există" instead of 500.
+- **Validation:** `grupa_id` must be a positive whole number. The server also accepts the group by name (`"grupa": "piept"`), which is what the catalog sends, and turns it into the id with a parameterized query.
+- **Reusable form:** `ExercitiuForm` now receives `grupe` (from `GET /grupe`), `initial`, `onSubmit`, `submitLabel`, `resetDupaSalvare` and `arataStatus`, so the same form adds exercises in the journal and edits them on the detail page. The muscle group select uses the ids from the database (`form-grupa_id`); the "Done" checkbox (`form-facut`) appears only when editing.
+- **Detail page:** two modes, chosen by the `editare` state. "Edit" (`detail-edit`) opens the form with the exercise values; "Save" sends `PATCH` and shows the answer from the server; "Cancel" goes back without sending anything. "Delete" (`detail-delete`) asks for confirmation, sends `DELETE` and goes back to the journal. The page also shows when the exercise was added (`created_at`).
+- **Renamed catalog exercises:** an exercise from the catalog showed the catalog name, so a new name would not have been visible. `numeAfisat` (in `data/catalog.js`) shows the catalog name only while the saved name is still the catalog one; after a rename the new name is shown and the video stays.
+- **Lists load in parallel:** the journal and the detail page ask for the exercises and the groups at the same time, with `Promise.all`.
+- **tw.json:** the sample now uses `"grupa_id": 1`, and `"categories": "grupe"` tells the checker which route returns the groups.
+
+### How to check
+```
+docker compose ps                                          # gymlog-db: healthy
+docker compose exec db mariadb -u gymlog -p gymlog -t -e "SELECT e.id, e.exercitiu, e.facut, g.nume AS grupa FROM exercitii e LEFT JOIN grupe g ON g.id = e.grupa_id"
+
+curl -s -w '  -> %{http_code}\n' -X POST http://localhost:3001/exercitii \
+  -H "Content-Type: application/json" -d '{"exercitiu":"Lab","grupa_id":99}'
+curl -s -w '  -> %{http_code}\n' -X POST http://localhost:3001/exercitii \
+  -H "Content-Type: application/json" -d "{\"exercitiu\":\"x'); DROP TABLE exercitii; --\",\"grupa_id\":1}"
+```
+Expected: 400 "Grupa nu există", then 201 with the title saved as text (and the table is still there).
+Persistence: add an exercise, stop the backend (Ctrl + C) and start it again, then `docker compose down` and `docker compose up -d`: the exercise is still there. `docker compose down -v` + `docker compose up -d` brings back the test data from `schema.sql`.
+
+## Stage 11: authentication
+Register and login with hashed passwords and JWT. Every exercise in the journal (and every
+entry in the history) belongs to a user, and the user id always comes from the token, never
+from the request body. Two users see completely separate journals.
+Demo accounts: `ana@gymlog.local` and `bogdan@gymlog.local`, password `parola123`.
+
+- **Passwords as bcrypt hashes:** `POST /auth/register` checks the name, the email and the password (minimum 8 characters), saves `bcrypt.hash(parola, 10)` and never the password itself. bcrypt adds a random salt, so the same password gives a different hash for every account. The hash never leaves the server (`userPublic` sends only `id`, `nume`, `email`). An email that is already used gives **409** "Există deja un cont cu acest email" (`ER_DUP_ENTRY`).
+- **Login:** `POST /auth/login` compares the password with `bcrypt.compare` and answers with `{ token, user }`. A wrong password and an unknown email get exactly the same **401** "Email sau parolă greșită", so nobody can find out which accounts exist.
+- **JWT:** the token holds `{ sub: id, email }`, is signed with `JWT_SECRET` and expires after `JWT_EXPIRES_IN` (2h). The server refuses to start without a secret of at least 32 characters. The real secret is only in `backend/.env`; the value in `.env.example` is public and just an example. `GET /auth/me` returns the current user, so a reload keeps the session.
+- **Protected routes:** `middleware/auth.js` (`requireAuth`) reads `Authorization: Bearer <token>`, verifies it and sets `req.user`; without a token or with an invalid / expired one it answers **401**. In `app.js` it stands in front of `/exercitii` and `/istoric`. `/auth` and `/grupe` (the shared list of muscle groups) stay public.
+- **Ownership rule:** `DEMO_USER_ID` is gone; every query in `routes/exercitii.js` and `routes/istoric.js` uses `req.user.id` (list, read by id, insert, update, delete, history). Another user's exercise gives **404**, not 403, so its existence is not even confirmed. A `user_id` sent in the body is ignored, and a history entry keeps the link to an exercise only if that exercise belongs to the same user.
+- **Demo data:** `schema.sql` now has two users with the bcrypt hash of `parola123` and different exercises: Ana has a chest / shoulders / triceps day, Bogdan a back / biceps / legs day.
+- **Token in the frontend:** `api.js` keeps the token in `localStorage` (`gymlog_token`) and adds the `Authorization` header to every request. A 401 on a protected route logs the user out. (`localStorage` is simple but readable by any script on the page; real apps often prefer `httpOnly` cookies.)
+- **AuthContext:** `auth/AuthContext.jsx` holds the current user and `login`, `register`, `logout`; at start, if a token is saved, it asks `/auth/me`. `AuthProvider` wraps the app in `main.jsx`, inside `BrowserRouter`.
+- **Private pages:** `auth/ProtectedRoute.jsx` sends visitors to `/login` and remembers the page they wanted (`state.from`), so after login they land exactly there. Private: the journal, the detail page, the catalog, the workout, the body map and the stats; public: about, login, sign up.
+- **Login and sign-up pages:** controlled forms with validation and the server errors shown in the form, in Romanian or English (`LoginPage`, `RegisterPage`, `AuthForm.module.css`). Hooks: `login-email`, `login-password`, `login-submit`, `login-error`, plus `register-*` on the sign-up form.
+- **Header:** visitors see "Despre", "Autentificare" and "Cont nou"; a logged-in user sees the app pages, their name (`user-name`) and "Ieșire" (`logout`). The theme button became an icon (the text stays as tooltip and `aria-label`), so the header still fits on one line.
+
+### How to check
+After the change in `schema.sql` the database has to be reset once: `docker compose down -v`, then `docker compose up -d`.
+`backend/.env` needs `JWT_SECRET` (and `JWT_EXPIRES_IN=2h`); generate the secret with
+`node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`.
+```
+TOKEN=$(curl -s -X POST localhost:3001/auth/login -H "Content-Type: application/json" \
+  -d '{"email":"ana@gymlog.local","parola":"parola123"}' | node -pe "JSON.parse(require('fs').readFileSync(0)).token")
+
+curl -s -w '  -> %{http_code}\n' localhost:3001/exercitii                                     # 401
+curl -s -w '  -> %{http_code}\n' -H "Authorization: Bearer $TOKEN" localhost:3001/exercitii   # Ana's 8 exercises
+curl -s -w '  -> %{http_code}\n' -H "Authorization: Bearer $TOKEN" localhost:3001/exercitii/9 # Bogdan's: 404
+curl -s -w '  -> %{http_code}\n' -X POST localhost:3001/auth/login -H "Content-Type: application/json" \
+  -d '{"email":"ana@gymlog.local","parola":"gresita"}'                                         # 401
+docker compose exec db mariadb -u gymlog -p gymlog -t -e "SELECT id, email, parola_hash FROM users"
+```
+In the browser: open http://localhost:5173/exercitii/1 without an account (you land on `/login`), log in as Ana (you land back on `/exercitii/1`), reload (still logged in), press "Ieșire", log in as Bogdan (other exercises) and open `/exercitii/1` again (not found).
+
 ## How to run
-Two terminals:
+Requires Docker Desktop (running) and Node.js. Once, from the repository root:
+```
+cp .env.example .env                  # then change the passwords
+cp backend/.env.example backend/.env  # same DB_* values as in .env, plus a new JWT_SECRET
+docker compose up -d                  # MariaDB on port 3306, wait for "healthy" (docker compose ps)
+```
+Then two terminals:
 ```
 cd backend && npm install && npm run dev          # terminal 1, port 3001
 cd frontend && npm install && npm run dev         # terminal 2, port 5173
 ```
-Then open http://localhost:5173. Check the API alone at http://localhost:3001/health.
+Then open http://localhost:5173 and log in with `ana@gymlog.local` / `parola123` (or create an account). Check the API alone at http://localhost:3001/health.
+Stop the database with `docker compose down` (keeps the data) or reset it with `docker compose down -v`.
 
 ## AI usage
 AI was used as a learning and coding assistant. See `ai-log/` for the log of each stage.
@@ -208,7 +292,9 @@ AI was used as a learning and coding assistant. See `ai-log/` for the log of eac
 - [x] Stage 7: form and validation
 - [x] Stage 8: routing and detail page
 - [x] Stage 9: own backend with Express
-- [ ] Stage 10: MariaDB and full CRUD
+- [x] Stage 10: MariaDB and full CRUD
+- [x] Stage 11: authentication with JWT
+- [ ] Stage 12: Docker Compose
 
 ## Stage 3 checklist
 
@@ -298,3 +384,31 @@ AI was used as a learning and coding assistant. See `ai-log/` for the log of eac
 | S9-R5 | no CORS errors in the browser console | [app.js#L10](https://github.com/eddyk3r/GymLog/blob/ced5f7b0e9d841de6abe24b69775173ffde54d13/backend/src/app.js#L10) (cors), [.env.example](https://github.com/eddyk3r/GymLog/blob/ced5f7b0e9d841de6abe24b69775173ffde54d13/backend/.env.example) | open console |
 | S9-R6 | README Stage 9 section + AI log | [README.md](https://github.com/eddyk3r/GymLog/blob/ced5f7b0e9d841de6abe24b69775173ffde54d13/README.md), [ai-log/etapa-09.md](https://github.com/eddyk3r/GymLog/blob/ced5f7b0e9d841de6abe24b69775173ffde54d13/ai-log/etapa-09.md) | read |
 | S9-R7 | commit "Stage 9" pushed | [commit](https://github.com/eddyk3r/GymLog/commit/da05186037f9ed8c0e957c8c6dbec6ae0f37214b) | commit history |
+
+## Stage 10 checklist
+
+| ID | Requirement | Where (permalink) | How to check |
+|----|-------------|-------------------|--------------|
+| S10-R1 | three tables with primary and foreign keys | [database/schema.sql#L29-L92](https://github.com/eddyk3r/GymLog/blob/main/database/schema.sql#L29-L92) | read |
+| S10-R2 | data survives server and container restart | [docker-compose.yml#L17-L21](https://github.com/eddyk3r/GymLog/blob/main/docker-compose.yml#L17-L21) (volume), [server.js#L13-L20](https://github.com/eddyk3r/GymLog/blob/main/backend/src/server.js#L13-L20) | restart, refresh |
+| S10-R3 | list shows the group name via JOIN | [routes/exercitii.js#L10-L17](https://github.com/eddyk3r/GymLog/blob/main/backend/src/routes/exercitii.js#L10-L17) (`SELECT_EXERCITIU`), [routes/grupe.js](https://github.com/eddyk3r/GymLog/blob/main/backend/src/routes/grupe.js) | open the list |
+| S10-R4 | add, edit, toggle, delete from the UI | [ExercitiuDetaliuPage.jsx#L78-L100](https://github.com/eddyk3r/GymLog/blob/main/frontend/src/pages/ExercitiuDetaliuPage.jsx#L78-L100), [#L131-L153](https://github.com/eddyk3r/GymLog/blob/main/frontend/src/pages/ExercitiuDetaliuPage.jsx#L131-L153), [#L216-L233](https://github.com/eddyk3r/GymLog/blob/main/frontend/src/pages/ExercitiuDetaliuPage.jsx#L216-L233), [ExercitiuForm.jsx](https://github.com/eddyk3r/GymLog/blob/main/frontend/src/components/ExercitiuForm.jsx) | try each |
+| S10-R5 | no SQL built from client values | [routes/exercitii.js](https://github.com/eddyk3r/GymLog/blob/main/backend/src/routes/exercitii.js) (all queries use `?`, columns from `COLOANE`), [routes/istoric.js](https://github.com/eddyk3r/GymLog/blob/main/backend/src/routes/istoric.js) | search for `${` in queries |
+| S10-R6 | .env not on GitHub, app user is not root | [.gitignore](https://github.com/eddyk3r/GymLog/blob/main/.gitignore), [backend/.env.example](https://github.com/eddyk3r/GymLog/blob/main/backend/.env.example), [docker-compose.yml#L10-L14](https://github.com/eddyk3r/GymLog/blob/main/docker-compose.yml#L10-L14) | repo file list |
+| S10-R7 | compose up starts the DB, down -v resets it | [docker-compose.yml](https://github.com/eddyk3r/GymLog/blob/main/docker-compose.yml) | run both |
+| S10-R8 | README Stage 10 section + AI log | [README.md](https://github.com/eddyk3r/GymLog/blob/main/README.md), [ai-log/etapa-10.md](https://github.com/eddyk3r/GymLog/blob/main/ai-log/etapa-10.md) | read |
+| S10-R9 | commit "Stage 10" pushed | [commits](https://github.com/eddyk3r/GymLog/commits/main) | commit history |
+
+## Stage 11 checklist
+
+| ID | Requirement | Where (permalink) | How to check |
+|----|-------------|-------------------|--------------|
+| S11-R1 | register creates an account; password stored only as a bcrypt hash | [routes/auth.js#L27-L58](https://github.com/eddyk3r/GymLog/blob/main/backend/src/routes/auth.js#L27-L58), [database/schema.sql#L100-L107](https://github.com/eddyk3r/GymLog/blob/main/database/schema.sql#L100-L107) | `SELECT parola_hash FROM users` |
+| S11-R2 | wrong login returns 401 with a message that does not say what was wrong | [routes/auth.js#L60-L78](https://github.com/eddyk3r/GymLog/blob/main/backend/src/routes/auth.js#L60-L78) | wrong password, unknown email |
+| S11-R3 | protected route returns 401 without token | [app.js#L25-L28](https://github.com/eddyk3r/GymLog/blob/main/backend/src/app.js#L25-L28), [middleware/auth.js](https://github.com/eddyk3r/GymLog/blob/main/backend/src/middleware/auth.js) | curl without header |
+| S11-R4 | two users see different lists | [routes/exercitii.js#L70-L77](https://github.com/eddyk3r/GymLog/blob/main/backend/src/routes/exercitii.js#L70-L77) (`req.user.id`) | log in as Ana, then Bogdan |
+| S11-R5 | another user's item gives 404 on read, update and delete | [routes/exercitii.js#L55-L68](https://github.com/eddyk3r/GymLog/blob/main/backend/src/routes/exercitii.js#L55-L68) (`loadExercitiu`) | curl with Ana's token on Bogdan's id |
+| S11-R6 | user_id comes only from req.user.id | [routes/exercitii.js](https://github.com/eddyk3r/GymLog/blob/main/backend/src/routes/exercitii.js), [routes/istoric.js](https://github.com/eddyk3r/GymLog/blob/main/backend/src/routes/istoric.js) | search for `DEMO_USER_ID`, `req.body.user_id` |
+| S11-R7 | refresh keeps the session, logout closes it | [AuthContext.jsx#L12-L26](https://github.com/eddyk3r/GymLog/blob/main/frontend/src/auth/AuthContext.jsx#L12-L26), [ProtectedRoute.jsx](https://github.com/eddyk3r/GymLog/blob/main/frontend/src/auth/ProtectedRoute.jsx), [Layout.jsx](https://github.com/eddyk3r/GymLog/blob/main/frontend/src/components/Layout.jsx) | refresh, then Ieșire |
+| S11-R8 | README Stage 11 section + AI log | [README.md](https://github.com/eddyk3r/GymLog/blob/main/README.md), [ai-log/etapa-11.md](https://github.com/eddyk3r/GymLog/blob/main/ai-log/etapa-11.md) | read |
+| S11-R9 | commit "Stage 11" pushed | [commits](https://github.com/eddyk3r/GymLog/commits/main) | commit history |

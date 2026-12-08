@@ -1,15 +1,50 @@
 // Toate cererile HTTP stau aici; componentele nu apelează fetch direct.
 export const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:3001";
 
-// Funcție comună: trimite JSON și aruncă eroare dacă răspunsul nu este 2xx
+// Etapa 11: token-ul JWT primit la autentificare stă în localStorage
+const TOKEN_KEY = "gymlog_token";
+
+export function getToken() {
+  try {
+    return localStorage.getItem(TOKEN_KEY);
+  } catch {
+    return null; // localStorage indisponibil (de exemplu, mod privat strict)
+  }
+}
+
+export function setToken(token) {
+  try {
+    if (token) localStorage.setItem(TOKEN_KEY, token);
+    else localStorage.removeItem(TOKEN_KEY);
+  } catch {
+    // fără localStorage, sesiunea ține doar până la reîncărcarea paginii
+  }
+}
+
+// AuthProvider înregistrează aici o funcție de ieșire din cont, pentru 401
+let onUnauthorized = () => {};
+export function setUnauthorizedHandler(fn) {
+  onUnauthorized = fn;
+}
+
+// Funcție comună: trimite JSON (și token-ul, dacă există) și aruncă eroare dacă răspunsul nu este 2xx
 async function request(path, options = {}) {
+  const token = getToken();
   const res = await fetch(`${API_URL}${path}`, {
     ...options,
-    headers: { "Content-Type": "application/json", ...options.headers },
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...options.headers,
+    },
   });
   if (!res.ok) {
     // API-ul propriu (backend/, Express) răspunde cu { error: "..." }
     const body = await res.json().catch(() => ({}));
+    // Token expirat sau invalid pe o rută protejată: ieșire din cont
+    if (res.status === 401 && token && !path.startsWith("/auth/")) {
+      onUnauthorized();
+    }
     const err = new Error(body.error || `Eroare server: ${res.status}`);
     err.status = res.status;
     err.serverMessage = body.error ?? null; // mesajul trimis de server, dacă există
@@ -17,6 +52,25 @@ async function request(path, options = {}) {
   }
   // 204 No Content nu are corp
   return res.status === 204 ? null : res.json();
+}
+
+// Etapa 11: autentificare
+export function login(email, parola) {
+  return request("/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ email, parola }),
+  });
+}
+
+export function register(nume, email, parola) {
+  return request("/auth/register", {
+    method: "POST",
+    body: JSON.stringify({ nume, email, parola }),
+  });
+}
+
+export function fetchMe() {
+  return request("/auth/me");
 }
 
 export function fetchExercitii() {
@@ -44,6 +98,11 @@ export function updateExercitiu(id, changes) {
 
 export function deleteExercitiu(id) {
   return request(`/exercitii/${id}`, { method: "DELETE" });
+}
+
+// Etapa 10: grupele musculare, din tabela grupe (pentru select-ul din formular)
+export function fetchGrupe() {
+  return request("/grupe");
 }
 
 // Istoricul: o intrare pentru fiecare exercițiu terminat, cu data.

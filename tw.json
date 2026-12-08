@@ -2,5 +2,6 @@
   "resource": "exercitii",
   "title": "exercitiu",
   "done": "facut",
-  "sample": { "intensitate": "medie", "grupa": "piept" }
+  "sample": { "intensitate": "medie", "grupa_id": 1 },
+  "categories": "grupe"
 }

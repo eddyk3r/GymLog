@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import CercTimer from "../components/CercTimer.jsx";
 import TitluPagina from "../components/TitluPagina.jsx";
 import { iconGrupa } from "../constants.js";
-import { catalogPentru } from "../data/catalog.js";
+import { catalogPentru, numeAfisat as numeDinJurnal } from "../data/catalog.js";
 import { useLimba } from "../i18n/limba.js";
 import { fetchExercitii, fetchIstoric, noteazaInIstoric, updateExercitiu } from "../api.js";
 import {
@@ -110,8 +110,7 @@ export default function AntrenamentPage() {
   }, [faza, pauzaPana]);
 
   function numeAfisat(ex) {
-    const c = catalogPentru(ex);
-    return c ? numeEx(c) : ex.exercitiu;
+    return numeDinJurnal(ex, numeEx);
   }
 
   // Câmpul „Personalizat”: textul rămâne cum îl scrii, pauza primește doar valori valide

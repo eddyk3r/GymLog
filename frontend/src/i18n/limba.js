@@ -30,7 +30,8 @@ export function useLimba() {
     limba,
     setLimba,
     t,
-    numeGrupa: (g) => t(`grupa.${g}`),
+    // fără grupă: grupa a fost ștearsă din tabela grupe (ON DELETE SET NULL)
+    numeGrupa: (g) => (g ? t(`grupa.${g}`) : t("grupa.fara")),
     // exercițiu din catalog: numele și pașii în limba aleasă
     numeEx: (ex) => (ro ? ex.numeRo : ex.nume),
     pasiEx: (ex) => (ro ? ex.pasiRo : ex.pasi),

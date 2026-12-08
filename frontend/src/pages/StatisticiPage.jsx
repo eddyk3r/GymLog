@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import TitluPagina from "../components/TitluPagina.jsx";
 import { iconGrupa } from "../constants.js";
-import { catalogPentru } from "../data/catalog.js";
+import { numeAfisat } from "../data/catalog.js";
 import { useLimba } from "../i18n/limba.js";
 import { fetchIstoric } from "../api.js";
 import {
@@ -72,8 +72,7 @@ export default function StatisticiPage() {
   });
 
   function numeIntrare(i) {
-    const c = catalogPentru(i);
-    return c ? numeEx(c) : i.exercitiu;
+    return numeAfisat(i, numeEx);
   }
 
   const carduri = [

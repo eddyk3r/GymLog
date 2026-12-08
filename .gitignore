@@ -1,0 +1,4 @@
+# Parolele: doar .env.example ajunge pe GitHub
+.env
+node_modules
+dist

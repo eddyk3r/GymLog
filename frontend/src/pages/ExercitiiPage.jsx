@@ -3,12 +3,13 @@ import { Link } from "react-router-dom";
 import ExercitiuList from "../components/ExercitiuList.jsx";
 import ExercitiuForm from "../components/ExercitiuForm.jsx";
 import GrupeBar from "../components/GrupeBar.jsx";
-import { NUMAR_PE_GRUPA, catalogPentru } from "../data/catalog.js";
+import { NUMAR_PE_GRUPA, numeAfisat } from "../data/catalog.js";
 import { useLimba } from "../i18n/limba.js";
 import {
   createExercitiu,
   deleteExercitiu,
   fetchExercitii,
+  fetchGrupe,
   noteazaInIstoric,
   updateExercitiu,
 } from "../api.js";
@@ -24,6 +25,7 @@ function linkGrupa(grupa) {
 export default function ExercitiiPage() {
   const { t, numeEx, mesajEroare } = useLimba();
   const [exercitii, setExercitii] = useState([]);
+  const [grupe, setGrupe] = useState([]); // Etapa 10: din tabela grupe, pentru formular
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null); // obiectul Error; mesajul se scrie în limba curentă
   const [sters, setSters] = useState(null); // { ex, index }: ultimul exercițiu șters, pentru „Anulează”
@@ -34,8 +36,12 @@ export default function ExercitiiPage() {
 
     async function load() {
       try {
-        const data = await fetchExercitii();
-        if (!ignore) setExercitii(data);
+        // cele două cereri pleacă în paralel
+        const [dateExercitii, dateGrupe] = await Promise.all([fetchExercitii(), fetchGrupe()]);
+        if (!ignore) {
+          setExercitii(dateExercitii);
+          setGrupe(dateGrupe);
+        }
       } catch (err) {
         if (!ignore) setError(err);
       } finally {
@@ -131,7 +137,7 @@ export default function ExercitiiPage() {
           <section className="panel">
             <h2>{t("manual.titlu")}</h2>
             <p className={styles.hint}>{t("manual.hint")}</p>
-            <ExercitiuForm onAdd={handleAdd} />
+            <ExercitiuForm grupe={grupe} onSubmit={handleAdd} />
           </section>
 
           <section className="panel">
@@ -178,10 +184,7 @@ export default function ExercitiiPage() {
       {sters && (
         <div className={styles.toast} role="status" key={sters.ex.id}>
           <span>
-            {t(
-              "undo.sters",
-              catalogPentru(sters.ex) ? numeEx(catalogPentru(sters.ex)) : sters.ex.exercitiu
-            )}
+            {t("undo.sters", numeAfisat(sters.ex, numeEx))}
           </span>
           <button type="button" className="mini" onClick={handleAnuleaza}>
             ↶ {t("undo.anuleaza")}

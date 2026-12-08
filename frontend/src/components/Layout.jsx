@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Link, NavLink, Outlet } from "react-router-dom";
+import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
+import { useAuth } from "../auth/AuthContext.jsx";
 import { GRUPE } from "../constants.js";
 import { LIMBI, useLimba } from "../i18n/limba.js";
 import styles from "./Layout.module.css";
@@ -23,6 +24,14 @@ const AN = new Date().getFullYear();
 export default function Layout() {
   const [tema, setTema] = useState(temaInitiala);
   const { t, numeGrupa, limba, setLimba } = useLimba();
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+
+  // Etapa 11: ieșirea din cont șterge token-ul și duce la pagina de autentificare
+  function handleLogout() {
+    logout();
+    navigate("/login");
+  }
 
   // Comutarea temei: state-ul pentru buton, atributul data-theme pentru CSS
   function handleTema() {
@@ -48,24 +57,53 @@ export default function Layout() {
             Gym<span>Log</span>
           </Link>
           <nav className={styles.nav} data-testid="nav">
-            <NavLink to="/" end className={navClass}>
-              {t("nav.jurnal")}
-            </NavLink>
-            <NavLink to="/catalog" className={navClass}>
-              {t("nav.exercitii")}
-            </NavLink>
-            <NavLink to="/antrenament" className={navClass}>
-              {t("nav.antrenament")}
-            </NavLink>
-            <NavLink to="/harta" className={navClass}>
-              {t("nav.harta")}
-            </NavLink>
-            <NavLink to="/statistici" className={navClass}>
-              {t("nav.statistici")}
-            </NavLink>
+            {/* paginile private apar doar pentru un utilizator autentificat */}
+            {user && (
+              <>
+                <NavLink to="/" end className={navClass}>
+                  {t("nav.jurnal")}
+                </NavLink>
+                <NavLink to="/catalog" className={navClass}>
+                  {t("nav.exercitii")}
+                </NavLink>
+                <NavLink to="/antrenament" className={navClass}>
+                  {t("nav.antrenament")}
+                </NavLink>
+                <NavLink to="/harta" className={navClass}>
+                  {t("nav.harta")}
+                </NavLink>
+                <NavLink to="/statistici" className={navClass}>
+                  {t("nav.statistici")}
+                </NavLink>
+              </>
+            )}
             <NavLink to="/despre" className={navClass}>
               {t("nav.despre")}
             </NavLink>
+            {user ? (
+              <span className={styles.cont}>
+                <span className={styles.user} data-testid="user-name">
+                  {user.nume}
+                </span>
+                <button
+                  type="button"
+                  className={styles.logout}
+                  onClick={handleLogout}
+                  data-testid="logout"
+                >
+                  {t("auth.iesire")}
+                </button>
+              </span>
+            ) : (
+              <>
+                <NavLink to="/login" className={navClass}>
+                  {t("auth.loginNav")}
+                </NavLink>
+                <NavLink to="/register" className={navClass}>
+                  {t("auth.registerNav")}
+                </NavLink>
+              </>
+            )}
           </nav>
 
           {/* Comutatorul de limbă: RO | EN */}
@@ -83,13 +121,17 @@ export default function Layout() {
             ))}
           </div>
 
+          {/* Etapa 11: doar iconița, ca antetul să încapă și cu numele utilizatorului;
+              textul rămâne pentru cititoarele de ecran și ca tooltip */}
           <button
             type="button"
             className={styles.themeToggle}
             onClick={handleTema}
             aria-pressed={tema === "dark"}
+            aria-label={tema === "dark" ? t("tema.luminos") : t("tema.intunecat")}
+            title={tema === "dark" ? t("tema.luminos") : t("tema.intunecat")}
           >
-            {tema === "dark" ? t("tema.luminos") : t("tema.intunecat")}
+            <span aria-hidden="true">{tema === "dark" ? "☀" : "☾"}</span>
           </button>
         </div>
       </header>
@@ -100,7 +142,7 @@ export default function Layout() {
 
       <footer className={styles.footer}>
         <p className={styles.copy}>
-          © {AN} Birceanu Eduard-Valentin. {t("footer.drepturi")}
+          © {AN} GymLog. {t("footer.drepturi")}
         </p>
         <p className={styles.proiect}>{t("footer")}</p>
       </footer>

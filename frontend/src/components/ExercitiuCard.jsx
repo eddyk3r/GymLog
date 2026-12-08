@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { iconGrupa } from "../constants.js";
-import { catalogPentru } from "../data/catalog.js";
+import { catalogPentru, numeAfisat } from "../data/catalog.js";
 import { useLimba } from "../i18n/limba.js";
 import styles from "./ExercitiuCard.module.css";
 
@@ -9,8 +9,9 @@ import styles from "./ExercitiuCard.module.css";
 export default function ExercitiuCard({ exercitiu, onToggle, onDelete }) {
   const { t, numeGrupa, numeEx } = useLimba();
   const dinCatalog = catalogPentru(exercitiu);
-  // exercițiile din catalog au numele în limba aleasă; cele scrise de mână rămân cum au fost scrise
-  const nume = dinCatalog ? numeEx(dinCatalog) : exercitiu.exercitiu;
+  // exercițiile din catalog au numele în limba aleasă; cele scrise de mână
+  // (sau redenumite din pagina de detaliu) rămân cum au fost scrise
+  const nume = numeAfisat(exercitiu, numeEx);
 
   return (
     <li
@@ -46,6 +47,7 @@ export default function ExercitiuCard({ exercitiu, onToggle, onDelete }) {
           >
             {nume}
           </Link>
+          {/* numele grupei vine de la server, din tabela grupe (LEFT JOIN) */}
           <span className={styles.grupa}>
             {numeGrupa(exercitiu.grupa)}
             {dinCatalog && <span className={styles.video}>▶ video</span>}

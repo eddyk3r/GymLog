@@ -34,3 +34,12 @@ export function catalogPentru(exercitiu) {
   if (exercitiu.catalogId) return gasesteInCatalog(exercitiu.catalogId);
   return DUPA_NUME.get(exercitiu.exercitiu.trim().toLowerCase()) ?? null;
 }
+
+// Numele afișat pentru o intrare din jurnal (sau din istoric): cel din catalog, în limba
+// aleasă, cât timp numele salvat este încă cel din catalog. Etapa 10: după o redenumire
+// din pagina de detaliu se afișează numele scris de utilizator (video-ul rămâne).
+export function numeAfisat(exercitiu, numeEx) {
+  const c = catalogPentru(exercitiu);
+  const neschimbat = c && c.nume.toLowerCase() === exercitiu.exercitiu.trim().toLowerCase();
+  return neschimbat ? numeEx(c) : exercitiu.exercitiu;
+}

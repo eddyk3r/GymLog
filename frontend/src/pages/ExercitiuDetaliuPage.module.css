@@ -49,3 +49,28 @@
   color: var(--muted);
   text-align: center;
 }
+
+/* Etapa 10: butoanele Editează / Șterge și formularul de editare */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0 0 22px;
+}
+/* ștergerea are culoarea de pericol, ca să nu fie confundată cu Editează */
+.danger {
+  background: var(--intensa);
+  border-color: var(--intensa);
+  color: var(--white);
+}
+
+.editTitlu { margin-top: 12px; }
+
+.cancel {
+  margin-top: 10px;
+  width: 100%;
+  background: transparent;
+  color: var(--text);
+  border-color: var(--border);
+}
+.cancel:hover { background: var(--accent-soft); color: var(--text); }

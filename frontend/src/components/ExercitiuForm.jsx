@@ -1,25 +1,39 @@
 import { useState } from "react";
-import { GRUPE, INTENSITATI } from "../constants.js";
+import { INTENSITATI } from "../constants.js";
 import { useLimba } from "../i18n/limba.js";
 import styles from "./ExercitiuForm.module.css";
 
 const EXERCITIU_MAX = 60;
+const GOL = { exercitiu: "", intensitate: "medie", grupa_id: null, facut: false };
 
 // Formular controlat: state-ul React este sursa de adevăr pentru câmpuri.
-// Etapa 8: adăugarea manuală rămâne, pentru exercițiile care nu sunt în catalog.
-export default function ExercitiuForm({ onAdd }) {
+// Etapa 10: același formular e folosit la adăugare (pagina Jurnal) și la editare
+// (pagina de detaliu): primește valorile de pornire și funcția de salvare.
+export default function ExercitiuForm({
+  grupe = [], // din GET /grupe: [{ id, nume }]
+  initial = GOL,
+  onSubmit,
+  submitLabel,
+  resetDupaSalvare = true,
+  arataStatus = false,
+}) {
   const { t, numeGrupa, mesajEroare } = useLimba();
-  const [exercitiu, setExercitiu] = useState("");
-  const [intensitate, setIntensitate] = useState("medie");
-  const [grupa, setGrupa] = useState(GRUPE[0]);
-  // "" | "gol" | "max" | o eroare de la server; textul se alege la afișare, în limba curentă
+  const [exercitiu, setExercitiu] = useState(initial.exercitiu);
+  const [intensitate, setIntensitate] = useState(initial.intensitate);
+  const [grupaId, setGrupaId] = useState(initial.grupa_id);
+  const [facut, setFacut] = useState(initial.facut);
+  // "" | "gol" | "max" | "grupa" | o eroare de la server; textul se alege la afișare, în limba curentă
   const [eroare, setEroare] = useState("");
   const [trimite, setTrimite] = useState(false);
+
+  // Grupele vin de la server după prima randare; până alegi una, e selectată prima
+  const grupaAleasa = grupaId ?? grupe[0]?.id ?? null;
 
   function valideaza() {
     const text = exercitiu.trim();
     if (text === "") return "gol";
     if (text.length > EXERCITIU_MAX) return "max";
+    if (grupaAleasa === null) return "grupa";
     return "";
   }
 
@@ -35,16 +49,19 @@ export default function ExercitiuForm({ onAdd }) {
     setEroare("");
     setTrimite(true);
     try {
-      await onAdd({
+      await onSubmit({
         exercitiu: exercitiu.trim(),
         intensitate,
-        grupa,
-        facut: false,
+        grupa_id: grupaAleasa,
+        facut,
       });
-      // golim câmpurile doar dacă salvarea a reușit
-      setExercitiu("");
-      setIntensitate("medie");
-      setGrupa(GRUPE[0]);
+      // golim câmpurile doar dacă salvarea a reușit (și doar la adăugare)
+      if (resetDupaSalvare) {
+        setExercitiu(GOL.exercitiu);
+        setIntensitate(GOL.intensitate);
+        setGrupaId(GOL.grupa_id);
+        setFacut(GOL.facut);
+      }
     } catch (err) {
       setEroare(err);
     } finally {
@@ -55,6 +72,7 @@ export default function ExercitiuForm({ onAdd }) {
   let mesaj = "";
   if (eroare === "gol") mesaj = t("form.errGol");
   else if (eroare === "max") mesaj = t("form.errMax", EXERCITIU_MAX);
+  else if (eroare === "grupa") mesaj = t("form.errGrupa");
   else if (eroare) mesaj = mesajEroare(eroare);
 
   return (
@@ -72,7 +90,7 @@ export default function ExercitiuForm({ onAdd }) {
           onChange={(e) => setExercitiu(e.target.value)}
           placeholder={t("form.placeholder")}
           maxLength={EXERCITIU_MAX}
-          aria-invalid={Boolean(eroare)}
+          aria-invalid={eroare === "gol" || eroare === "max"}
           data-testid="form-title"
         />
       </label>
@@ -94,18 +112,31 @@ export default function ExercitiuForm({ onAdd }) {
 
       <label>
         {t("form.grupa")}
+        {/* valorile din select sunt text; se convertesc înapoi în număr (id-ul grupei) */}
         <select
-          value={grupa}
-          onChange={(e) => setGrupa(e.target.value)}
-          data-testid="form-grupa"
+          value={grupaAleasa ?? ""}
+          onChange={(e) => setGrupaId(Number(e.target.value))}
+          data-testid="form-grupa_id"
         >
-          {GRUPE.map((g) => (
-            <option key={g} value={g}>
-              {numeGrupa(g)}
+          {grupe.map((g) => (
+            <option key={g.id} value={g.id}>
+              {numeGrupa(g.nume)}
             </option>
           ))}
         </select>
       </label>
+
+      {arataStatus && (
+        <label className={styles.checkbox}>
+          <input
+            type="checkbox"
+            checked={facut}
+            onChange={(e) => setFacut(e.target.checked)}
+            data-testid="form-facut"
+          />
+          {t("form.facut")}
+        </label>
+      )}
 
       {mesaj && (
         <p className="error" data-testid="form-error">
@@ -114,7 +145,7 @@ export default function ExercitiuForm({ onAdd }) {
       )}
 
       <button type="submit" disabled={trimite} data-testid="form-submit">
-        {trimite ? t("form.saving") : t("form.submit")}
+        {trimite ? t("form.saving") : (submitLabel ?? t("form.submit"))}
       </button>
     </form>
   );

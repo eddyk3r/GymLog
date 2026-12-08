@@ -1,5 +1,6 @@
 // Validare pe server: datele de la client nu sunt niciodată de încredere.
-// Valorile fixe trebuie să fie identice cu cele din frontend/src/constants.js.
+// Valorile fixe trebuie să fie identice cu cele din frontend/src/constants.js
+// și din database/schema.sql (ENUM-ul intensitate și rândurile din tabela grupe).
 export const GRUPE = [
   "piept",
   "spate",
@@ -49,7 +50,7 @@ function verificaCatalogId(valoare, erori, date) {
   }
 }
 
-// Exercițiu din jurnal: { exercitiu, intensitate, grupa, facut, catalogId? }
+// Exercițiu din jurnal: { exercitiu, intensitate, grupa_id | grupa, facut, catalogId? }
 // partial = true pentru PATCH (se verifică doar câmpurile trimise)
 export function valideazaExercitiu(body, { partial = false } = {}) {
   const erori = [];
@@ -68,7 +69,18 @@ export function valideazaExercitiu(body, { partial = false } = {}) {
     }
   }
 
-  if (!partial || body.grupa !== undefined) {
+  // Etapa 10: grupa este o cheie străină către tabela grupe.
+  // Se acceptă grupa_id (id-ul din GET /grupe, trimis de formular) sau grupa (numele,
+  // de exemplu "piept", trimis de catalog); ruta transformă numele în id.
+  // Dacă vin amândouă, grupa_id are prioritate.
+  if (body.grupa_id !== undefined) {
+    const g = body.grupa_id;
+    if (!Number.isInteger(g) || g <= 0) {
+      erori.push("grupa_id trebuie să fie un id valid");
+    } else {
+      date.grupa_id = g;
+    }
+  } else if (!partial || body.grupa !== undefined) {
     verificaGrupa(body.grupa, erori, date);
   }
 
