@@ -1,0 +1,125 @@
+.box { max-width: 720px; margin: 32px auto; }
+
+.cont {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin: 0 0 24px;
+}
+.cont div {
+  padding: 8px 12px;
+  border: 2px solid var(--border);
+  border-left: 5px solid var(--accent);
+  border-radius: 4px;
+}
+.cont dt {
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.cont dd { margin: 2px 0 0; font-weight: 700; overflow-wrap: anywhere; }
+
+.sub {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 6px;
+  font-family: var(--font-display);
+  font-size: 1.4rem;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.stare {
+  padding: 2px 10px;
+  border: 2px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 0.8rem;
+}
+.activ { border-color: var(--usoara); background: var(--usoara); color: #fff; }
+
+.text { margin: 0 0 14px; color: var(--muted); }
+
+.configurare { display: flex; flex-direction: column; gap: 14px; }
+.pasi { margin: 0; padding-left: 20px; }
+.pasi li { margin-bottom: 4px; }
+.qrRand {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 18px;
+}
+/* codul QR rămâne pe alb și în modul întunecat, ca aplicația să-l poată citi */
+.qrRand img {
+  padding: 8px;
+  border: 2px solid var(--text);
+  border-radius: 6px;
+  background: #fff;
+}
+.secret {
+  display: inline-block;
+  padding: 8px 10px;
+  border: 2px dashed var(--border);
+  border-radius: 4px;
+  font-size: 1rem;
+  letter-spacing: 0.08em;
+  overflow-wrap: anywhere;
+}
+
+.camp {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 260px;
+  font-weight: 800;
+  font-size: 0.78rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.camp input[inputmode="numeric"],
+.camp input[autocomplete="one-time-code"] {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  letter-spacing: 0.25em;
+}
+.randCampuri { display: flex; flex-wrap: wrap; gap: 14px; }
+.randCampuri .camp { flex: 1; min-width: 200px; }
+
+.butoane { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+
+.coduri {
+  margin: 0 0 18px;
+  padding: 14px 16px;
+  border: 2px solid var(--accent);
+  border-radius: 6px;
+  background: var(--accent-soft);
+}
+.coduri p { margin: 0 0 10px; }
+.coduri ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+.coduri li {
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--card);
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 1.05rem;
+  text-align: center;
+}
+
+.pericol {
+  align-self: flex-start;
+  border-color: var(--intensa);
+  background: var(--intensa);
+  color: #fff;
+}

@@ -80,6 +80,12 @@ export default function Layout() {
                 </NavLink>
               </>
             )}
+            {/* vizitatorii pot răsfoi catalogul fără cont */}
+            {!user && (
+              <NavLink to="/catalog" className={navClass}>
+                {t("nav.exercitii")}
+              </NavLink>
+            )}
             <NavLink to="/despre" className={navClass}>
               {t("nav.despre")}
             </NavLink>
@@ -117,9 +123,20 @@ export default function Layout() {
           <div className={styles.cont}>
             {user ? (
               <>
-                <span className={styles.user} data-testid="user-name">
+                {/* numele duce la Securitate cont (datele contului și 2FA) */}
+                <Link
+                  to="/securitate"
+                  className={styles.user}
+                  title={t("sec.titlu")}
+                  data-testid="user-name"
+                >
+                  {user.totp_activ && (
+                    <span className={styles.scut} aria-label={t("sec.activ2fa")}>
+                      🛡
+                    </span>
+                  )}
                   {user.nume}
-                </span>
+                </Link>
                 <button
                   type="button"
                   className={styles.logout}

@@ -97,3 +97,14 @@
   .grid { grid-template-columns: repeat(2, 1fr); gap: 12px; }
   .titlu { font-size: 1.7rem; }
 }
+
+/* banda pentru vizitatori (fără cont) */
+.vizitator {
+  margin: 20px 0 0;
+  padding: 10px 14px;
+  border: 2px dashed var(--accent);
+  border-radius: 6px;
+  background: var(--accent-soft);
+  font-weight: 700;
+  text-align: center;
+}

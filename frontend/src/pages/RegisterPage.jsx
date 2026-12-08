@@ -6,16 +6,18 @@ import styles from "./AuthForm.module.css";
 
 const PAROLA_MIN = 8; // aceeași limită ca în backend/src/routes/auth.js
 const NUME_MAX = 100;
+const USERNAME_RE = /^[a-z0-9._-]{3,30}$/; // ca în backend/src/routes/auth.js
 
 export default function RegisterPage() {
   const { user, register } = useAuth();
   const { t, mesajEroare } = useLimba();
   const navigate = useNavigate();
   const [nume, setNume] = useState("");
+  const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [parola, setParola] = useState("");
   const [confirmare, setConfirmare] = useState("");
-  // "" | "nume" | "email" | "parola" | "confirmare" | o eroare de la server
+  // "" | "nume" | "username" | "email" | "parola" | "confirmare" | o eroare de la server
   const [eroare, setEroare] = useState("");
   const [trimite, setTrimite] = useState(false);
 
@@ -23,6 +25,7 @@ export default function RegisterPage() {
 
   function valideaza() {
     if (!nume.trim()) return "nume";
+    if (!USERNAME_RE.test(username.trim().toLowerCase())) return "username";
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return "email";
     if (parola.length < PAROLA_MIN) return "parola";
     if (parola !== confirmare) return "confirmare";
@@ -39,7 +42,7 @@ export default function RegisterPage() {
     setEroare("");
     setTrimite(true);
     try {
-      await register(nume.trim(), email, parola);
+      await register(nume.trim(), email, parola, username.trim().toLowerCase());
       navigate("/", { replace: true });
     } catch (err) {
       setEroare(err);
@@ -50,6 +53,7 @@ export default function RegisterPage() {
 
   let mesaj = "";
   if (eroare === "nume") mesaj = t("auth.errNume");
+  else if (eroare === "username") mesaj = t("auth.errUsername");
   else if (eroare === "email") mesaj = t("auth.errEmail");
   else if (eroare === "parola") mesaj = t("auth.errParola", PAROLA_MIN);
   else if (eroare === "confirmare") mesaj = t("auth.errConfirmare");
@@ -69,6 +73,19 @@ export default function RegisterPage() {
               maxLength={NUME_MAX}
               autoComplete="name"
               data-testid="register-name"
+            />
+          </label>
+          <label>
+            {t("auth.username")}
+            <input
+              type="text"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              maxLength={30}
+              autoComplete="username"
+              autoCapitalize="none"
+              spellCheck={false}
+              data-testid="register-username"
             />
           </label>
           <label>

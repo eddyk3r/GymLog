@@ -278,6 +278,99 @@ and Titan have three levels each: I, II, III).
 
 After pulling this change, reset the database once (`docker compose down -v`, then `docker compose up -d`), so the new columns exist.
 
+## Extra: database, username login, visitor mode and 2FA
+
+### Database: 6 tables, all linked
+`database/schema.sql` creates six tables, linked by foreign keys with explicit delete rules:
+
+```mermaid
+erDiagram
+    users ||--o{ exercitii : "has (CASCADE)"
+    users ||--o{ istoric : "logs (CASCADE)"
+    users ||--o{ coduri_recuperare : "owns (CASCADE)"
+    grupe ||--o{ exercitii : "groups (SET NULL)"
+    grupe ||--o{ istoric : "groups (SET NULL)"
+    exercitii ||--o{ istoric : "finished as (SET NULL)"
+    istoric ||--o{ istoric_seturi : "has sets (CASCADE)"
+
+    users {
+        int id PK
+        varchar nume
+        varchar username UK
+        varchar email UK
+        varchar parola_hash
+        varchar totp_secret
+        boolean totp_activ
+        decimal greutate_kg
+        enum sex
+        timestamp created_at
+    }
+    grupe {
+        int id PK
+        varchar nume UK
+    }
+    exercitii {
+        int id PK
+        int user_id FK
+        int grupa_id FK
+        varchar exercitiu
+        boolean facut
+        enum intensitate
+        varchar catalog_id
+        timestamp created_at
+    }
+    istoric {
+        int id PK
+        int user_id FK
+        int exercitiu_id FK
+        int grupa_id FK
+        varchar exercitiu
+        varchar catalog_id
+        tinyint serii
+        datetime data
+    }
+    istoric_seturi {
+        int id PK
+        int istoric_id FK
+        tinyint ordine
+        decimal kg
+        smallint rep
+    }
+    coduri_recuperare {
+        int id PK
+        int user_id FK
+        varchar cod_hash
+        timestamp folosit_la
+        timestamp created_at
+    }
+```
+
+The complex part:
+- **Seven relations** with different delete rules. Deleting a user removes everything that is theirs (`CASCADE`). Deleting a muscle group keeps the exercises, without a group (`SET NULL`). Deleting an exercise from the journal keeps its history, because the history copies the name and the group and only loses the link (`SET NULL`).
+- **A one-to-many inside a one-to-many:** user → history entries → sets (kg, reps). An entry and its sets are saved in one **transaction**, so there is never an entry without its sets.
+- **Queries with `LEFT JOIN`** (the group name for every exercise and history entry) and a second query that groups the sets by entry. The JOIN is `LEFT` so rows without a group still appear.
+- **Subqueries inside an `INSERT`:** a history entry gets the group id by name, and keeps the link to an exercise only if that exercise belongs to the same user.
+- **Data checked by the database itself:** `ENUM` (intensity, sex), `BOOLEAN`, `UNIQUE` (email, username, group name), `NOT NULL`, indexes on `user_id`.
+
+### Login with username or email
+Every account has a unique username (3–30 characters: lowercase letters, digits, `. _ -`), and the sign-up form asks for it. The login field accepts the email **or** the username (`WHERE email = ? OR username = ?`). For compatibility with the automatic checker, `POST /auth/register` still works with only `nume`, `email` and `parola`: the username is then made from the part of the email before the `@`. Demo accounts: `ana` / `bogdan`, password `parola123`.
+
+### Visitor mode
+Without an account you can browse the whole exercise catalog (`/catalog`, with filters, search and videos) and the about page. The login page has a "Continue as a visitor" link. A visitor who presses "Add" is sent to the login page and comes back to the same place afterwards. The journal, workout, body map, stats, rank and security pages stay private.
+
+### Two-factor authentication (2FA)
+TOTP codes (RFC 6238), the 6-digit codes that change every 30 seconds in **Google Authenticator** or **Microsoft Authenticator**, set up from the "Account security" page (click your name in the top-right corner):
+
+1. **Turn on 2FA:** the server makes a secret and a QR code (`POST /auth/2fa/setup`). The account is not protected yet.
+2. **Scan the QR code** with the app, or type the key by hand, and enter the first code (`POST /auth/2fa/activeaza`). Only a correct code turns 2FA on, so a wrong scan cannot lock you out.
+3. **8 backup codes** are shown once, for a lost phone. They are stored only as bcrypt hashes in `coduri_recuperare`, and each one works once (`folosit_la`).
+4. **Log in in two steps:** after a correct password, the server answers `{ necesita2fa, tokenTemporar }` instead of a token. The temporary token lasts 5 minutes and opens nothing except `POST /auth/2fa/login`; `requireAuth` refuses it. After 5 wrong codes it is blocked (429) and the password has to be entered again.
+5. **Turn off 2FA:** needs both the password and a code (`POST /auth/2fa/dezactiveaza`).
+
+Email and SMS codes would need an external sending service (an SMTP server, an SMS provider), so only the authenticator apps are used.
+
+After pulling this change, reset the database once (`docker compose down -v`, then `docker compose up -d`), so the new columns and the new table exist.
+
 ## How to run
 Requires Docker Desktop (running) and Node.js. Once, from the repository root:
 ```
@@ -290,7 +383,7 @@ Then two terminals:
 cd backend && npm install && npm run dev          # terminal 1, port 3001
 cd frontend && npm install && npm run dev         # terminal 2, port 5173
 ```
-Then open http://localhost:5173 and log in with `ana@gymlog.local` / `parola123` (or create an account). Check the API alone at http://localhost:3001/health.
+Then open http://localhost:5173 and log in with `ana` (or `ana@gymlog.local`) / `parola123`, create an account, or continue as a visitor. Check the API alone at http://localhost:3001/health.
 Stop the database with `docker compose down` (keeps the data) or reset it with `docker compose down -v`.
 
 ## AI usage

@@ -9,36 +9,70 @@ export function AuthProvider({ children }) {
   // cât timp se verifică un token salvat, rutele private nu decid încă nimic
   const [verificare, setVerificare] = useState(Boolean(api.getToken()));
 
-  const logout = useCallback(() => {
+  // true după „Ieșire”: atunci ruta privată nu mai reține pagina curentă, ca următorul
+  // utilizator să nu ajungă pe pagina celui dinainte
+  const [iesire, setIesire] = useState(false);
+
+  // Sesiunea a expirat (401 sau token invalid la pornire): după autentificare
+  // utilizatorul revine pe pagina la care era
+  const expira = useCallback(() => {
     api.setToken(null);
     setUser(null);
   }, []);
 
+  // Ieșire voluntară, din butonul din antet
+  const logout = useCallback(() => {
+    api.setToken(null);
+    setUser(null);
+    setIesire(true);
+  }, []);
+
   // La pornire: dacă există token salvat, se verifică dacă mai este valid (GET /auth/me)
   useEffect(() => {
-    api.setUnauthorizedHandler(logout);
+    api.setUnauthorizedHandler(expira);
     if (!api.getToken()) return;
     api
       .fetchMe()
       .then(setUser)
-      .catch(logout)
+      .catch(expira)
       .finally(() => setVerificare(false));
-  }, [logout]);
+  }, [expira]);
 
-  async function login(email, parola) {
-    const { token, user } = await api.login(email, parola);
-    api.setToken(token);
-    setUser(user);
+  // Primul pas: parola. Cu 2FA activ, întoarce { necesita2fa, tokenTemporar } și
+  // utilizatorul nu e încă autentificat; altfel îl autentifică direct.
+  async function login(identificator, parola) {
+    const raspuns = await api.login(identificator, parola);
+    if (raspuns.necesita2fa) return raspuns;
+    api.setToken(raspuns.token);
+    setUser(raspuns.user);
+    setIesire(false);
+    return { necesita2fa: false };
   }
 
-  async function register(nume, email, parola) {
-    const { token, user } = await api.register(nume, email, parola);
+  // Al doilea pas: codul din aplicația de autentificare (sau un cod de rezervă)
+  async function confirma2fa(tokenTemporar, cod) {
+    const { token, user } = await api.login2fa(tokenTemporar, cod);
     api.setToken(token);
     setUser(user);
+    setIesire(false);
   }
+
+  async function register(nume, email, parola, username) {
+    const { token, user } = await api.register(nume, email, parola, username);
+    api.setToken(token);
+    setUser(user);
+    setIesire(false);
+  }
+
+  // După activarea / dezactivarea 2FA, utilizatorul din context se actualizează
+  const actualizeaza = useCallback((campuri) => {
+    setUser((prev) => (prev ? { ...prev, ...campuri } : prev));
+  }, []);
 
   return (
-    <AuthContext.Provider value={{ user, verificare, login, register, logout }}>
+    <AuthContext.Provider
+      value={{ user, verificare, iesire, login, confirma2fa, register, logout, actualizeaza }}
+    >
       {children}
     </AuthContext.Provider>
   );

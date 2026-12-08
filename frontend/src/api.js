@@ -55,17 +55,45 @@ async function request(path, options = {}) {
 }
 
 // Etapa 11: autentificare
-export function login(email, parola) {
+// identificator = emailul sau numele de utilizator.
+// Răspunsul: { token, user } sau, cu 2FA activ, { necesita2fa: true, tokenTemporar }
+export function login(identificator, parola) {
   return request("/auth/login", {
     method: "POST",
-    body: JSON.stringify({ email, parola }),
+    body: JSON.stringify({ identificator, parola }),
   });
 }
 
-export function register(nume, email, parola) {
+export function register(nume, email, parola, username) {
   return request("/auth/register", {
     method: "POST",
-    body: JSON.stringify({ nume, email, parola }),
+    body: JSON.stringify({ nume, email, parola, username }),
+  });
+}
+
+// Autentificare în doi pași (TOTP: Google / Microsoft Authenticator)
+export function login2fa(tokenTemporar, cod) {
+  return request("/auth/2fa/login", {
+    method: "POST",
+    body: JSON.stringify({ tokenTemporar, cod }),
+  });
+}
+
+export function setup2fa() {
+  return request("/auth/2fa/setup", { method: "POST" });
+}
+
+export function activeaza2fa(cod) {
+  return request("/auth/2fa/activeaza", {
+    method: "POST",
+    body: JSON.stringify({ cod }),
+  });
+}
+
+export function dezactiveaza2fa(parola, cod) {
+  return request("/auth/2fa/dezactiveaza", {
+    method: "POST",
+    body: JSON.stringify({ parola, cod }),
   });
 }
 

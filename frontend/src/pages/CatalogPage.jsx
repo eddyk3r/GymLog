@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import CatalogCard from "../components/CatalogCard.jsx";
 import ExercitiuModal from "../components/ExercitiuModal.jsx";
 import GrupeBar from "../components/GrupeBar.jsx";
 import { CATALOG, NUMAR_PE_GRUPA, gasesteInCatalog } from "../data/catalog.js";
 import { useLimba } from "../i18n/limba.js";
 import { createExercitiu, fetchExercitii } from "../api.js";
+import { useAuth } from "../auth/AuthContext.jsx";
 import styles from "./CatalogPage.module.css";
 
 // Pagina Exerciții: tot catalogul, cu filtrare pe grupe și căutare.
@@ -16,6 +17,8 @@ export default function CatalogPage() {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const location = useLocation();
+  // vizitator (fără cont): poate răsfoi catalogul, dar nu are jurnal
+  const { user } = useAuth();
 
   const grupa = params.get("grupa") ?? "";
   const q = params.get("q") ?? "";
@@ -27,6 +30,7 @@ export default function CatalogPage() {
   const [adaugat, setAdaugat] = useState(null); // exercițiul pentru mesajul „Adăugat”
 
   useEffect(() => {
+    if (!user) return undefined;
     let ignore = false;
     fetchExercitii()
       .then((data) => {
@@ -38,7 +42,7 @@ export default function CatalogPage() {
     return () => {
       ignore = true;
     };
-  }, []);
+  }, [user]);
 
   // Mesajul „Adăugat” dispare singur după câteva secunde
   useEffect(() => {
@@ -87,6 +91,11 @@ export default function CatalogPage() {
   // Întâi serverul, apoi state-ul (ca în pagina Jurnal).
   // Pe server se salvează numele în engleză; afișarea îl traduce prin catalogId.
   async function handleAdauga(ex, intensitate = "medie") {
+    // vizitatorul e trimis la autentificare și revine apoi exact aici
+    if (!user) {
+      navigate("/login", { state: { from: location } });
+      return;
+    }
     const creat = await createExercitiu({
       exercitiu: ex.nume,
       intensitate,
@@ -112,6 +121,15 @@ export default function CatalogPage() {
 
   return (
     <div className="wrap">
+      {!user && (
+        <p className={styles.vizitator} data-testid="visitor-banner">
+          {t("cat.vizitator")}{" "}
+          <Link to="/login" state={{ from: location }}>
+            {t("auth.loginNav")}
+          </Link>{" "}
+          · <Link to="/register">{t("auth.registerNav")}</Link>
+        </p>
+      )}
       <section className={styles.top}>
         <label className={styles.search}>
           <span className={styles.lupa} aria-hidden="true">⌕</span>

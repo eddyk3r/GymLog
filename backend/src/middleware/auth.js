@@ -11,6 +11,10 @@ export function requireAuth(req, res, next) {
 
   try {
     const payload = jwt.verify(token, process.env.JWT_SECRET);
+    // Token-ul temporar dintre parolă și codul 2FA nu deschide rutele protejate
+    if (payload.scop) {
+      return res.status(401).json({ error: "Autentificare necesară" });
+    }
     // Singura sursă de încredere pentru id-ul utilizatorului
     req.user = { id: payload.sub, email: payload.email };
     next();

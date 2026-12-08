@@ -194,7 +194,10 @@
   color: var(--hero-text);
   font-weight: 800;
   white-space: nowrap;
+  text-decoration: none;
 }
+.user:hover { color: var(--accent); }
+.scut { margin-right: 4px; }
 .logout {
   padding: 5px 12px;
   border: 2px solid rgba(255, 255, 255, 0.6);
