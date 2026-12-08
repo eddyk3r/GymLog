@@ -75,35 +75,14 @@ export default function Layout() {
                 <NavLink to="/statistici" className={navClass}>
                   {t("nav.statistici")}
                 </NavLink>
+                <NavLink to="/rank" className={navClass}>
+                  {t("nav.rank")}
+                </NavLink>
               </>
             )}
             <NavLink to="/despre" className={navClass}>
               {t("nav.despre")}
             </NavLink>
-            {user ? (
-              <span className={styles.cont}>
-                <span className={styles.user} data-testid="user-name">
-                  {user.nume}
-                </span>
-                <button
-                  type="button"
-                  className={styles.logout}
-                  onClick={handleLogout}
-                  data-testid="logout"
-                >
-                  {t("auth.iesire")}
-                </button>
-              </span>
-            ) : (
-              <>
-                <NavLink to="/login" className={navClass}>
-                  {t("auth.loginNav")}
-                </NavLink>
-                <NavLink to="/register" className={navClass}>
-                  {t("auth.registerNav")}
-                </NavLink>
-              </>
-            )}
           </nav>
 
           {/* Comutatorul de limbă: RO | EN */}
@@ -133,6 +112,34 @@ export default function Layout() {
           >
             <span aria-hidden="true">{tema === "dark" ? "☀" : "☾"}</span>
           </button>
+
+          {/* Contul, în colțul din dreapta sus: numele și Ieșire, sau Autentificare / Cont nou */}
+          <div className={styles.cont}>
+            {user ? (
+              <>
+                <span className={styles.user} data-testid="user-name">
+                  {user.nume}
+                </span>
+                <button
+                  type="button"
+                  className={styles.logout}
+                  onClick={handleLogout}
+                  data-testid="logout"
+                >
+                  {t("auth.iesire")}
+                </button>
+              </>
+            ) : (
+              <>
+                <NavLink to="/login" className={navClass}>
+                  {t("auth.loginNav")}
+                </NavLink>
+                <NavLink to="/register" className={navClass}>
+                  {t("auth.registerNav")}
+                </NavLink>
+              </>
+            )}
+          </div>
         </div>
       </header>
 

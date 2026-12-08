@@ -1,0 +1,83 @@
+.rigla { user-select: none; }
+
+.cap {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+.eticheta {
+  color: var(--muted);
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.valoare {
+  font-family: var(--font-display);
+  font-size: 2.6rem;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.valoare small {
+  margin-left: 4px;
+  color: var(--muted);
+  font-size: 1rem;
+}
+
+.rand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.buton {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  font-size: 1.4rem;
+  line-height: 1;
+}
+
+.pista {
+  position: relative;
+  flex: 1;
+  height: 64px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--hero-bg);
+  cursor: grab;
+  touch-action: pan-y; /* pe telefon: degetul trage de riglă, pagina se derulează doar vertical */
+  /* marginile se estompează, ca o riglă care continuă */
+  mask-image: linear-gradient(to right, transparent, #000 18%, #000 82%, transparent);
+}
+.pista:active { cursor: grabbing; }
+.pista:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+
+.linii {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  height: 100%;
+  background:
+    repeating-linear-gradient(to right, var(--hero-muted) 0 2px, transparent 2px var(--major)) bottom left / 100% 70% no-repeat,
+    repeating-linear-gradient(to right, rgba(214, 210, 204, 0.45) 0 2px, transparent 2px var(--minor)) bottom left / 100% 38% no-repeat;
+  transition: transform 0.08s linear;
+}
+
+/* acul din mijloc arată valoarea aleasă */
+.ac {
+  position: absolute;
+  left: 50%;
+  top: 6px;
+  bottom: 0;
+  width: 3px;
+  margin-left: -1.5px;
+  border-radius: 2px;
+  background: var(--accent);
+  box-shadow: 0 0 10px var(--accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .linii { transition: none; }
+}

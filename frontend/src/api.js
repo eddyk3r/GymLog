@@ -73,6 +73,18 @@ export function fetchMe() {
   return request("/auth/me");
 }
 
+// Pagina Rank: greutatea corporală și sexul utilizatorului curent
+export function fetchProfil() {
+  return request("/profil");
+}
+
+export function updateProfil(changes) {
+  return request("/profil", {
+    method: "PATCH",
+    body: JSON.stringify(changes),
+  });
+}
+
 export function fetchExercitii() {
   return request("/exercitii");
 }

@@ -31,6 +31,9 @@ CREATE TABLE users (
   nume        VARCHAR(100) NOT NULL,
   email       VARCHAR(255) NOT NULL UNIQUE,
   parola_hash VARCHAR(255) NOT NULL,
+  -- pentru pagina Rank: forța se compară cu greutatea corporală (NULL până o setează utilizatorul)
+  greutate_kg DECIMAL(5, 1) NULL,
+  sex         ENUM('m', 'f') NULL,
   created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 

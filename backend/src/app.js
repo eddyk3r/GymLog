@@ -4,6 +4,7 @@ import exercitiiRouter from "./routes/exercitii.js";
 import grupeRouter from "./routes/grupe.js";
 import istoricRouter from "./routes/istoric.js";
 import authRouter from "./routes/auth.js";
+import profilRouter from "./routes/profil.js";
 import { requireAuth } from "./middleware/auth.js";
 
 const app = express();
@@ -26,6 +27,8 @@ app.use("/auth", authRouter);
 // (exercițiile terminate, pentru statistici) cere un token valid
 app.use("/exercitii", requireAuth, exercitiiRouter);
 app.use("/istoric", requireAuth, istoricRouter);
+// Greutatea corporală și sexul, pentru pagina Rank
+app.use("/profil", requireAuth, profilRouter);
 
 // Grupele musculare sunt o listă comună, aceeași pentru toți: rămân publice
 app.use("/grupe", grupeRouter);

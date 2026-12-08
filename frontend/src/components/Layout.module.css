@@ -31,7 +31,7 @@
   border-image: repeating-linear-gradient(-45deg, var(--accent) 0 12px, #0e0e0e 12px 24px) 6;
 }
 .inner {
-  max-width: 1200px;
+  max-width: 1240px; /* puțin mai lat decât pagina, ca toate linkurile să încapă pe un rând */
   margin: 0 auto;
   padding: 10px 16px;
   display: flex;
@@ -59,12 +59,12 @@
 }
 .link {
   position: relative;
-  padding: 6px 8px;
+  padding: 6px 7px;
   border-radius: 4px;
   color: var(--hero-muted);
   font-family: var(--font-display);
   font-size: 0.95rem;
-  letter-spacing: 0.07em;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   text-decoration: none;
   transition: color 0.2s, background 0.2s;
@@ -184,11 +184,10 @@
 
 /* Etapa 11: numele utilizatorului și butonul de ieșire */
 .cont {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 8px;
-  margin-left: 4px;
-  padding-left: 10px;
+  padding-left: 12px;
   border-left: 2px solid rgba(255, 255, 255, 0.25);
 }
 .user {
@@ -211,4 +210,10 @@
   color: var(--hero-text);
   transform: none;
   box-shadow: none;
+}
+
+/* pe telefon, contul trece pe rândul lui, aliniat la dreapta
+   (după regula .cont de mai sus, ca să aibă prioritate) */
+@media (max-width: 700px) {
+  .cont { order: 4; width: 100%; justify-content: flex-end; padding-left: 0; border-left: none; }
 }

@@ -7,6 +7,7 @@ import CatalogPage from "./pages/CatalogPage.jsx";
 import AntrenamentPage from "./pages/AntrenamentPage.jsx";
 import HartaPage from "./pages/HartaPage.jsx";
 import StatisticiPage from "./pages/StatisticiPage.jsx";
+import RankPage from "./pages/RankPage.jsx";
 import DesprePage from "./pages/DesprePage.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
 import RegisterPage from "./pages/RegisterPage.jsx";
@@ -32,6 +33,7 @@ export default function App() {
           <Route path="/antrenament" element={<AntrenamentPage />} />
           <Route path="/harta" element={<HartaPage />} />
           <Route path="/statistici" element={<StatisticiPage />} />
+          <Route path="/rank" element={<RankPage />} />
         </Route>
 
         <Route path="*" element={<NotFoundPage />} />

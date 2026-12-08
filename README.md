@@ -264,6 +264,20 @@ docker compose exec db mariadb -u gymlog -p gymlog -t -e "SELECT id, email, paro
 ```
 In the browser: open http://localhost:5173/exercitii/1 without an account (you land on `/login`), log in as Ana (you land back on `/exercitii/1`), reload (still logged in), press "Ieșire", log in as Bogdan (other exercises) and open `/exercitii/1` again (not found).
 
+## Extra: rank system
+A "Rank" page, like in a game: pick an exercise, drag the weight and reps rulers, and the card shows
+the rank of that set, from Wood to Olympian (Wood, Bronze, Silver, Gold, Platinum, Diamond, Champion
+and Titan have three levels each: I, II, III).
+
+- **How the rank is computed** (`src/data/rank.js`): the set gives an estimated one-rep max (Epley: `kg × (1 + reps / 30)`), divided by the bodyweight. The ratio is placed between five strength standards (beginner, novice, intermediate, advanced, elite), lower for women. For bodyweight exercises (pull-ups, push-ups, dips) the standards are reps, and added weight is turned into equivalent reps. The thresholds are approximate and only for motivation.
+- **Exercises:** bench press, squat, deadlift, overhead press, barbell row, barbell curl, pull-up, push-up and dips, with the pictures from the catalog. Arrows, the neighbours on the sides or the search box change the exercise.
+- **Rulers** (`components/RiglaSlider.jsx`): dragged with the mouse or a finger, or moved with − / + and the arrow keys; they are real sliders for screen readers (`role="slider"`).
+- **Card and animations:** the colour, the badge (`components/InsignaRank.jsx`, drawn in SVG; wings from Platinum, crown and laurels for Olympian) and the I / II / III marks follow the rank. A new level makes the badge pulse; a new rank shows "RANK UP!" with sparks and a short sound. Under the card, a progress bar says how many kg (or reps) are still needed for the next level, and the ladder shows the ranks reached in colour.
+- **My best set:** if the history has sets for that exercise, a button loads the best one (by estimated 1RM).
+- **Bodyweight and sex in the account:** two new columns in `users` (`greutate_kg`, `sex`) and a protected route `GET` / `PATCH /profil`, with validation (30–250 kg, `m` / `f`) and the same ownership rule (`req.user.id`).
+
+After pulling this change, reset the database once (`docker compose down -v`, then `docker compose up -d`), so the new columns exist.
+
 ## How to run
 Requires Docker Desktop (running) and Node.js. Once, from the repository root:
 ```
