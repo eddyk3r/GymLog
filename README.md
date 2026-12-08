@@ -397,7 +397,7 @@ AI was used as a learning and coding assistant. See `ai-log/` for the log of eac
 | S10-R6 | .env not on GitHub, app user is not root | [.gitignore](https://github.com/eddyk3r/GymLog/blob/main/.gitignore), [backend/.env.example](https://github.com/eddyk3r/GymLog/blob/main/backend/.env.example), [docker-compose.yml#L10-L14](https://github.com/eddyk3r/GymLog/blob/main/docker-compose.yml#L10-L14) | repo file list |
 | S10-R7 | compose up starts the DB, down -v resets it | [docker-compose.yml](https://github.com/eddyk3r/GymLog/blob/main/docker-compose.yml) | run both |
 | S10-R8 | README Stage 10 section + AI log | [README.md](https://github.com/eddyk3r/GymLog/blob/main/README.md), [ai-log/etapa-10.md](https://github.com/eddyk3r/GymLog/blob/main/ai-log/etapa-10.md) | read |
-| S10-R9 | commit "Stage 10" pushed | [commits](https://github.com/eddyk3r/GymLog/commits/main) | commit history |
+| S10-R9 | commit "Stage 10" pushed | [commits](https://github.com/eddyk3r/GymLog/commit/1b652f3a46d81871a736bb1263ae9674b09c255a) | commit history |
 
 ## Stage 11 checklist
 
@@ -411,4 +411,4 @@ AI was used as a learning and coding assistant. See `ai-log/` for the log of eac
 | S11-R6 | user_id comes only from req.user.id | [routes/exercitii.js](https://github.com/eddyk3r/GymLog/blob/main/backend/src/routes/exercitii.js), [routes/istoric.js](https://github.com/eddyk3r/GymLog/blob/main/backend/src/routes/istoric.js) | search for `DEMO_USER_ID`, `req.body.user_id` |
 | S11-R7 | refresh keeps the session, logout closes it | [AuthContext.jsx#L12-L26](https://github.com/eddyk3r/GymLog/blob/main/frontend/src/auth/AuthContext.jsx#L12-L26), [ProtectedRoute.jsx](https://github.com/eddyk3r/GymLog/blob/main/frontend/src/auth/ProtectedRoute.jsx), [Layout.jsx](https://github.com/eddyk3r/GymLog/blob/main/frontend/src/components/Layout.jsx) | refresh, then Ieșire |
 | S11-R8 | README Stage 11 section + AI log | [README.md](https://github.com/eddyk3r/GymLog/blob/main/README.md), [ai-log/etapa-11.md](https://github.com/eddyk3r/GymLog/blob/main/ai-log/etapa-11.md) | read |
-| S11-R9 | commit "Stage 11" pushed | [commits](https://github.com/eddyk3r/GymLog/commits/main) | commit history |
+| S11-R9 | commit "Stage 11" pushed | [commits](https://github.com/eddyk3r/GymLog/commit/1b652f3a46d81871a736bb1263ae9674b09c255a) | commit history |
